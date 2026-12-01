@@ -276,60 +276,7 @@ node test-api.js
 ```
 *Executes all 6 end-to-end integration tests (Auth, Trips, Weather, Expenses, Suitability) and outputs results directly in the terminal.*
 
----
 
-## 🎤 4-Minute Live Viva Presentation Script
-
-When demonstrating Voyara to your evaluators or external examiners, follow this 4-step walkthrough:
-
-```
-[Minute 1: Authentication & Overview]
-   │
-   ├─► Click "Launch 1-Click Demo Profile" on the Login page.
-   └─► Explain: "Passwords are encrypted using bcrypt salt rounds, and the session is
-                 managed statelessly via JSON Web Tokens passed in HTTP Bearer headers."
-
-[Minute 2: Atmospheric HUD & Weather Intelligence]
-   │
-   ├─► Show the full-viewport HUD on /explore. Switch between Kyoto, Reykjavik, and Manali.
-   ├─► Point out the dynamic background shifts matching live meteorological conditions.
-   ├─► Show the Travel Suitability Score (0-100) and explain how point deductions work.
-   └─► Scroll to the Recharts 5-day temperature curve and CartoDB Dark Matter map.
-
-[Minute 3: Trip Scheduling & Weather Conflict Detection]
-   │
-   ├─► Navigate to /trips to show the automatic "Starts in X days" countdown timer.
-   ├─► Open Trip Details (/trips/:id), show Day 1, 2, and 3 activities.
-   └─► Point out the Weather Conflict Badge: outdoor activities show a warning pill 
-       if rain or storm is forecasted.
-
-[Minute 4: Fiscal Engine & Overspending Demonstration]
-   │
-   ├─► Navigate to /budget to show the Category Spend Donut Chart.
-   ├─► Click "Simulate Overspending Warning (Viva Demo)" or log a large expense.
-   └─► Show the Overspending Warning banner triggering live at 80% / 100% utilization.
-```
-
----
-
-## ❓ Frequently Asked Viva Voce Questions & Answers
-
-### Q1: Why did you choose the MERN stack over Python/Django or PHP?
-> **Answer:** *"The MERN stack provides an end-to-end JavaScript environment. Both the frontend (React) and backend (Node.js/Express) share the same language, eliminating serialization overhead. Furthermore, JSON is natively supported across MongoDB documents, Express REST APIs, and React state."*
-
-### Q2: How does JWT authentication work and where is the token stored?
-> **Answer:** *"When the user logs in, the backend signs a payload with a secret key using `jsonwebtoken`. The client receives this token and stores it in browser `localStorage`. On all subsequent API calls, an Axios request interceptor attaches the token as `Authorization: Bearer <token>`. The backend middleware verifies the signature before processing the request."*
-
-### Q3: How is the Travel Suitability Score computed?
-> **Answer:** *"It is a rule-based algorithm starting at 100 points. Penalties are deducted based on temperature thresholds (penalizing temperatures above 32°C or below 12°C), conditions (rain: -30 pts, storms: -45 pts, snow: -25 pts), wind speeds exceeding 25 km/h, and high humidity. It categorizes destinations into Ideal, Good, Moderate, or Poor tiers."*
-
-### Q4: Why use Leaflet.js instead of Google Maps?
-> **Answer:** *"Google Maps requires setting up a billing account and credit card verification, which can cause unexpected charges or quota blocks during presentations. Leaflet is open-source, completely free, and works reliably with OpenStreetMap tiles and CartoDB Dark Matter styling."*
-
-### Q5: What happens if MongoDB is not running on the evaluator's computer?
-> **Answer:** *"Voyara is built with an automatic fallback architecture. In `Backend/config/db.js`, the app attempts to connect to MongoDB. If it detects that a local MongoDB instance is not active, it transparently routes queries to an in-memory repository store so the demonstration proceeds smoothly without crashes."*
-
----
 
 ## 📁 Project Directory Tree
 
