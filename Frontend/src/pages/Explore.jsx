@@ -1,203 +1,405 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, MapPin, Plus, Bookmark, Filter, Check } from 'lucide-react';
-import { placesService } from '../services/placesService';
-import { favouriteService } from '../services/favouriteService';
-import DestinationCard from '../components/DestinationCard';
-import { useWeather } from '../context/WeatherContext';
+import api from '../utils/api';
+import { useAuth } from '../context/AuthContext';
+import { FALLBACK_PLACE_IMAGE, formatCurrency } from '../utils/weatherThemes';
+import PortalHUD from '../components/PortalHUD';
+import SuitabilityGauge from '../components/SuitabilityGauge';
+import ForecastChart from '../components/ForecastChart';
+import MapView from '../components/MapView';
+import {
+  Compass,
+  MapPin,
+  Bookmark,
+  Thermometer,
+  Wind,
+  Droplets,
+  Eye,
+  Check,
+  Calendar,
+  ArrowRight
+} from 'lucide-react';
 
-const CATEGORIES = ['All', 'Mountains', 'Beaches', 'Heritage', 'Adventure', 'Nature', 'City escapes'];
-
-export default function Explore() {
-  const [destinations, setDestinations] = useState([]);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [activeCategory, setActiveCategory] = useState('All');
-  const [savedIds, setSavedIds] = useState(new Set());
-  const [loading, setLoading] = useState(false);
-  const [toast, setToast] = useState('');
-
-  const { selectDestination } = useWeather();
+const Explore = () => {
+  const { user } = useAuth();
   const navigate = useNavigate();
+  const [allDestinations, setAllDestinations] = useState([]);
+  const [regionFilter, setRegionFilter] = useState('All');
+  const [activeDestIndex, setActiveDestIndex] = useState(0);
+  const [weatherDetails, setWeatherDetails] = useState(null);
+  const [nearbyPlaces, setNearbyPlaces] = useState([]);
+  const [trips, setTrips] = useState([]);
+  const [savedPlaces, setSavedPlaces] = useState([]);
+  const [savedSuccessMsg, setSavedSuccessMsg] = useState('');
+  const [loading, setLoading] = useState(true);
 
-  // Load saved favourites
   useEffect(() => {
-    favouriteService.getFavourites()
-      .then((favs) => {
-        setSavedIds(new Set(favs.map((f) => f.destination.toLowerCase())));
-      })
-      .catch(() => {});
-  }, []);
-
-  // Fetch destinations
-  useEffect(() => {
-    const handler = setTimeout(() => {
-      setLoading(true);
-      placesService.searchDestinations(searchQuery, activeCategory)
-        .then((data) => setDestinations(data))
-        .catch(() => {})
-        .finally(() => setLoading(false));
-    }, 300);
-
-    return () => clearTimeout(handler);
-  }, [searchQuery, activeCategory]);
-
-  const handleSaveToggle = async (dest) => {
-    const destKey = dest.name.toLowerCase();
-    const isCurrentlySaved = savedIds.has(destKey);
-
-    if (isCurrentlySaved) {
-      // Find favourite and remove
+    const fetchData = async () => {
       try {
-        const favs = await favouriteService.getFavourites();
-        const match = favs.find((f) => f.destination.toLowerCase() === destKey);
-        if (match) {
-          await favouriteService.removeFavourite(match._id);
-          setSavedIds((prev) => {
-            const next = new Set(prev);
-            next.delete(destKey);
-            return next;
-          });
-          showToast(`Removed ${dest.name} from saved`);
-        }
-      } catch {}
-    } else {
-      try {
-        await favouriteService.addFavourite({
-          destinationId: dest.id,
-          destination: dest.name,
-          country: dest.country,
-          latitude: dest.coordinates?.lat,
-          longitude: dest.coordinates?.lon,
+        const destRes = await api.get('/destinations/search', {
+          params: { text: '', category: 'All', region: 'All' }
         });
-        setSavedIds((prev) => new Set(prev).add(destKey));
-        showToast(`Saved ${dest.name} to favourites!`);
+        setAllDestinations(destRes.data.data || []);
+
+        if (user) {
+          const [tripsRes, favRes] = await Promise.all([
+            api.get('/trips'),
+            api.get('/favourites')
+          ]);
+          setTrips(tripsRes.data.data || []);
+          setSavedPlaces(favRes.data.data || []);
+        }
       } catch (err) {
-        showToast('Already saved or failed to save.');
+        console.error('Failed to load explorer data:', err);
+      } finally {
+        setLoading(false);
       }
+    };
+    fetchData();
+  }, [user]);
+
+  const visibleDestinations = allDestinations.filter((d) => {
+    if (regionFilter === 'All') return true;
+    return (d.region || 'India') === regionFilter;
+  });
+
+  const activeDest = visibleDestinations[activeDestIndex] || visibleDestinations[0] || allDestinations[0];
+  const upcomingTrip = trips.find((t) => t.status === 'upcoming' || t.status === 'ongoing');
+
+  // Fetch weather & nearby POIs whenever active destination changes
+  useEffect(() => {
+    if (!activeDest) return;
+    api
+      .get('/weather/current', { params: { city: activeDest.name } })
+      .then((res) => setWeatherDetails(res.data.data))
+      .catch(() => {});
+
+    if (activeDest.coordinates?.lat && activeDest.coordinates?.lon) {
+      api
+        .get('/destinations/nearby', {
+          params: { lat: activeDest.coordinates.lat, lon: activeDest.coordinates.lon }
+        })
+        .then((res) => setNearbyPlaces(res.data.data || activeDest.nearbyPlaces || []))
+        .catch(() => setNearbyPlaces(activeDest.nearbyPlaces || []));
+    } else {
+      setNearbyPlaces(activeDest.nearbyPlaces || []);
+    }
+  }, [activeDest?.name]);
+
+  const handleRegionChange = (region) => {
+    setRegionFilter(region);
+    setActiveDestIndex(0);
+  };
+
+  const handleSearchCity = async (cityName) => {
+    try {
+      setLoading(true);
+      const res = await api.get('/destinations/search', {
+        params: { text: cityName, category: 'All', region: 'All' }
+      });
+      const results = res.data.data || [];
+      if (results.length > 0) {
+        const found = results[0];
+        const existingIdx = allDestinations.findIndex(
+          (d) => d.name.toLowerCase() === found.name.toLowerCase()
+        );
+        if (existingIdx !== -1) {
+          setRegionFilter('All');
+          setActiveDestIndex(existingIdx);
+        } else {
+          setAllDestinations((prev) => [found, ...prev]);
+          setRegionFilter('All');
+          setActiveDestIndex(0);
+        }
+      }
+    } catch (err) {
+      console.error('Search failed:', err);
+    } finally {
+      setLoading(false);
     }
   };
 
-  const showToast = (msg) => {
-    setToast(msg);
-    setTimeout(() => setToast(''), 3000);
+  const handleSavePlace = async (place) => {
+    if (!user) {
+      alert('Please sign in or use Demo Login to save places to your wishlist.');
+      return;
+    }
+    try {
+      const res = await api.post('/favourites', {
+        destinationId: place.id || activeDest?.id,
+        destination: place.name,
+        country: activeDest?.country || 'India',
+        latitude: place.coordinates?.lat ?? activeDest?.coordinates?.lat,
+        longitude: place.coordinates?.lon ?? activeDest?.coordinates?.lon
+      });
+      setSavedPlaces((prev) => [...prev, res.data.data]);
+      setSavedSuccessMsg(`"${place.name}" saved to wishlist`);
+      setTimeout(() => setSavedSuccessMsg(''), 3000);
+    } catch (err) {
+      setSavedSuccessMsg(err.response?.data?.message || 'Could not save place');
+      setTimeout(() => setSavedSuccessMsg(''), 3000);
+    }
   };
 
-  const handlePlanTrip = (dest) => {
-    navigate('/planner', { state: { prefilledDestination: dest } });
-  };
+  if (loading && allDestinations.length === 0) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#09090b]">
+        <div className="w-8 h-8 border-2 border-amber-500 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      {/* Toast alert */}
-      {toast && (
-        <div
-          style={{
-            position: 'fixed',
-            top: '24px',
-            right: '24px',
-            zIndex: 1000,
-            background: 'rgba(8, 24, 34, 0.95)',
-            border: '1px solid var(--glass-border)',
-            color: '#FFF',
-            padding: '12px 20px',
-            borderRadius: '16px',
-            boxShadow: '0 12px 30px rgba(0,0,0,0.5)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-          }}
-        >
-          <Check size={16} color="#4ADE80" />
-          <span>{toast}</span>
-        </div>
-      )}
+    <div className="min-h-screen bg-[#09090b]">
+      <PortalHUD
+        destinations={visibleDestinations}
+        activeDestIndex={activeDestIndex}
+        regionFilter={regionFilter}
+        onRegionChange={handleRegionChange}
+        onSelectDest={setActiveDestIndex}
+        onSearchCity={handleSearchCity}
+        upcomingTrip={upcomingTrip}
+        weatherDetails={weatherDetails}
+      />
 
-      {/* Header & Search */}
-      <div>
-        <span className="glass-chip" style={{ marginBottom: '12px' }}>
-          <MapPin size={14} color="var(--color-sage)" /> Destination Discovery
-        </span>
-        <h1 style={{ fontSize: '36px', fontWeight: 600, color: '#FFF', fontFamily: 'var(--font-headline)' }}>
-          Explore the World
-        </h1>
-        <p style={{ color: 'var(--text-secondary)', marginTop: '4px' }}>
-          Discover breathtaking landscapes, historic capitals, and alpine retreats tailored to current weather.
-        </p>
-      </div>
+      <section className="max-w-7xl mx-auto px-5 sm:px-8 py-12 space-y-10">
+        {/* All Destinations Grid */}
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs uppercase tracking-widest text-amber-400 font-semibold">
+                Explore Places
+              </p>
+              <h2 className="text-xl font-semibold text-white mt-0.5">
+                {regionFilter === 'All' ? 'India & International Destinations' : `${regionFilter} Destinations`}
+              </h2>
+            </div>
+            <span className="text-xs text-zinc-400">{visibleDestinations.length} places</span>
+          </div>
 
-      {/* Search Input Bar */}
-      <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap' }}>
-        <div style={{ position: 'relative', flex: 1, minWidth: '260px' }}>
-          <input
-            type="text"
-            className="glass-input"
-            placeholder="Search city, country, or landmark..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            style={{ paddingLeft: '44px', height: '48px', borderRadius: '16px' }}
-          />
-          <Search size={18} color="var(--text-muted)" style={{ position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)' }} />
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+            {visibleDestinations.map((dest, idx) => {
+              const isSelected = idx === activeDestIndex;
+              return (
+                <button
+                  key={`${dest.name}-${idx}`}
+                  type="button"
+                  onClick={() => setActiveDestIndex(idx)}
+                  className={`relative h-40 rounded-2xl overflow-hidden text-left group border transition-colors ${
+                    isSelected ? 'border-amber-400 ring-2 ring-amber-400/30' : 'border-zinc-800 hover:border-zinc-600'
+                  }`}
+                >
+                  <img
+                    src={dest.image || FALLBACK_PLACE_IMAGE}
+                    alt={dest.name}
+                    onError={(e) => {
+                      e.currentTarget.src = FALLBACK_PLACE_IMAGE;
+                    }}
+                    className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
+                  <div className="relative h-full p-3.5 flex flex-col justify-between">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-zinc-900/90 text-zinc-200 border border-zinc-700">
+                        {dest.category}
+                      </span>
+                      <span className="text-xs font-mono font-semibold text-amber-300">{dest.temp}°C</span>
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-white">{dest.name}</p>
+                      <p className="text-[11px] text-zinc-300 truncate">
+                        {dest.country} · {dest.weatherCondition}
+                      </p>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
 
-      {/* Category Filter Pills */}
-      <div style={{ display: 'flex', gap: '10px', overflowX: 'auto', paddingBottom: '6px' }}>
-        {CATEGORIES.map((cat) => (
-          <button
-            key={cat}
-            className="glass-chip"
-            style={{
-              cursor: 'pointer',
-              background: activeCategory === cat ? 'rgba(255,255,255,0.32)' : 'rgba(255,255,255,0.12)',
-              borderColor: activeCategory === cat ? '#FFF' : 'var(--glass-border)',
-              color: '#FFF',
-              fontWeight: activeCategory === cat ? 600 : 500,
-            }}
-            onClick={() => setActiveCategory(cat)}
-          >
-            {cat}
-          </button>
-        ))}
-      </div>
+        {/* Active Trips Snapshot */}
+        {trips.length > 0 && (
+          <div className="surface-card rounded-2xl p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-2">
+                <Calendar className="w-4 h-4 text-amber-400" />
+                <h3 className="text-sm font-semibold text-white">Your Active Trips</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/trips')}
+                className="text-xs font-medium text-amber-400 hover:underline flex items-center space-x-1"
+              >
+                <span>Manage All</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {trips.slice(0, 3).map((trip) => (
+                <div
+                  key={trip._id}
+                  onClick={() => navigate(`/trips/${trip._id}`)}
+                  className="p-4 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-zinc-600 cursor-pointer transition-colors space-y-2"
+                >
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-amber-400 font-mono font-semibold">{trip.countdownText}</span>
+                    <span className="text-zinc-400 font-mono">{trip.budgetUtilization}% used</span>
+                  </div>
+                  <p className="text-sm font-semibold text-white">{trip.destination}</p>
+                  <p className="text-xs text-zinc-400 font-mono">
+                    {formatCurrency(trip.totalSpent)} / {formatCurrency(trip.budget)}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
-      {/* Destinations Grid */}
-      {loading ? (
-        <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--text-muted)' }}>
-          Loading destinations...
+        {/* Weather & Discovery Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-800 pb-4">
+          <div>
+            <div className="flex items-center space-x-2 text-xs uppercase tracking-widest text-amber-400 font-semibold">
+              <Compass className="w-4 h-4" aria-hidden="true" />
+              <span>Weather &amp; Discovery</span>
+            </div>
+            <h2 className="text-2xl font-semibold text-white mt-1">{activeDest?.name} Intelligence</h2>
+          </div>
+
+          {savedSuccessMsg && (
+            <div role="status" className="bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs px-3.5 py-1.5 rounded-full flex items-center space-x-2">
+              <Check className="w-4 h-4 text-emerald-400" aria-hidden="true" />
+              <span>{savedSuccessMsg}</span>
+            </div>
+          )}
         </div>
-      ) : destinations.length === 0 ? (
-        <div className="glass-panel" style={{ padding: '60px 20px', textAlign: 'center' }}>
-          <p style={{ fontSize: '16px', color: 'var(--text-secondary)' }}>
-            No destinations found matching "{searchQuery}".
-          </p>
-          <button
-            className="glass-button"
-            style={{ marginTop: '16px' }}
-            onClick={() => { setSearchQuery(''); setActiveCategory('All'); }}
-          >
-            Clear Filters
-          </button>
+
+        {/* Live Weather Metrics */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <div className="surface-card rounded-2xl p-4 flex items-center space-x-3.5">
+            <div className="w-10 h-10 rounded-xl bg-amber-500/10 flex items-center justify-center text-amber-400">
+              <Thermometer className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <div>
+              <span className="text-[11px] uppercase tracking-wider text-zinc-400 font-medium">Temperature</span>
+              <p className="text-lg font-semibold font-mono text-white">
+                {weatherDetails?.temperature ?? activeDest?.temp}°C
+              </p>
+            </div>
+          </div>
+
+          <div className="surface-card rounded-2xl p-4 flex items-center space-x-3.5">
+            <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-400">
+              <Droplets className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <div>
+              <span className="text-[11px] uppercase tracking-wider text-zinc-400 font-medium">Humidity</span>
+              <p className="text-lg font-semibold font-mono text-white">
+                {weatherDetails?.humidity ?? activeDest?.humidity ?? 52}%
+              </p>
+            </div>
+          </div>
+
+          <div className="surface-card rounded-2xl p-4 flex items-center space-x-3.5">
+            <div className="w-10 h-10 rounded-xl bg-indigo-500/10 flex items-center justify-center text-indigo-400">
+              <Wind className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <div>
+              <span className="text-[11px] uppercase tracking-wider text-zinc-400 font-medium">Wind</span>
+              <p className="text-lg font-semibold font-mono text-white">
+                {weatherDetails?.windSpeed ?? activeDest?.windSpeed ?? 3.2} m/s
+              </p>
+            </div>
+          </div>
+
+          <div className="surface-card rounded-2xl p-4 flex items-center space-x-3.5">
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-400">
+              <Eye className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <div>
+              <span className="text-[11px] uppercase tracking-wider text-zinc-400 font-medium">Condition</span>
+              <p className="text-sm font-semibold text-white truncate">
+                {weatherDetails?.condition ?? activeDest?.weatherCondition ?? 'Clear'}
+              </p>
+            </div>
+          </div>
         </div>
-      ) : (
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
-            gap: '24px',
-          }}
-        >
-          {destinations.map((dest) => (
-            <DestinationCard
-              key={dest.id}
-              destination={dest}
-              isSaved={savedIds.has(dest.name.toLowerCase())}
-              onSave={handleSaveToggle}
-              onCreateTrip={handlePlanTrip}
-              onSelect={() => selectDestination(dest.name)}
-            />
-          ))}
+
+        {/* Suitability + Animated SVG Forecast */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-6">
+            <SuitabilityGauge suitability={weatherDetails?.suitability} />
+          </div>
+          <div className="lg:col-span-6">
+            <ForecastChart forecast={weatherDetails?.forecast} />
+          </div>
         </div>
-      )}
+
+        {/* Interactive Leaflet Map & Nearby Places */}
+        <div className="space-y-4">
+          <div>
+            <h3 className="text-base font-semibold text-white flex items-center space-x-2">
+              <MapPin className="w-4 h-4 text-emerald-400" aria-hidden="true" />
+              <span>Interactive Leaflet Map &amp; Nearby Places</span>
+            </h3>
+            <p className="text-xs text-zinc-400 mt-0.5">
+              Use &ldquo;Map API Key&rdquo; on the map to switch tile providers or add a Geoapify / Mapbox key.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-8">
+              <MapView
+                coordinates={activeDest?.coordinates}
+                nearbyPlaces={nearbyPlaces}
+                onSavePlace={handleSavePlace}
+              />
+            </div>
+
+            <div className="lg:col-span-4 surface-card rounded-2xl p-5 flex flex-col justify-between">
+              <div>
+                <h4 className="text-xs uppercase tracking-widest text-zinc-400 font-semibold mb-3">
+                  Featured Local Spots
+                </h4>
+                <div className="space-y-2.5 max-h-[320px] overflow-y-auto pr-1">
+                  {nearbyPlaces.length > 0 ? (
+                    nearbyPlaces.map((place, idx) => (
+                      <div key={idx} className="p-3 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-between">
+                        <div>
+                          <p className="text-xs font-semibold text-white">{place.name}</p>
+                          <span className="text-[11px] text-zinc-400">
+                            {place.category} {place.distance ? `· ${place.distance}` : ''}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleSavePlace(place)}
+                          aria-label={`Save ${place.name} to wishlist`}
+                          title="Save to Wishlist"
+                          className="p-2 rounded-lg bg-zinc-800 hover:bg-amber-500/20 text-zinc-300 hover:text-amber-400 transition-colors"
+                        >
+                          <Bookmark className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-xs text-zinc-400">No local spots loaded.</p>
+                  )}
+                </div>
+              </div>
+
+              {savedPlaces.length > 0 && (
+                <div className="pt-3 mt-3 border-t border-zinc-800 text-xs text-zinc-400 flex items-center justify-between">
+                  <span>Saved Wishlist Spots</span>
+                  <strong className="text-amber-400 font-mono">{savedPlaces.length}</strong>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
     </div>
   );
-}
+};
+
+export default Explore;

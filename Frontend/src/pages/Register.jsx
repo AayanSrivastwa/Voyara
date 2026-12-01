@@ -1,202 +1,145 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Compass, Eye, EyeOff, Lock, Mail, User, ArrowRight, AlertCircle, Check } from 'lucide-react';
-import Background from '../components/Background';
 import { useAuth } from '../context/AuthContext';
+import { Compass, UserPlus, Lock, Mail, User, AlertCircle } from 'lucide-react';
 
-export default function Register() {
-  const { register } = useAuth();
-  const navigate = useNavigate();
-
+const Register = () => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [preferredUnit, setPreferredUnit] = useState('C');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  // Password strength check
-  const isLengthValid = password.length >= 6;
-  const hasLetter = /[a-zA-Z]/.test(password);
-  const hasNumber = /[0-9]/.test(password);
+  const { register } = useAuth();
+  const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
-    if (!name || !email || !password) {
-      setError('Please fill in all fields.');
-      return;
-    }
-
     if (password.length < 6) {
-      setError('Password must be at least 6 characters.');
-      return;
+      return setError('Password must be at least 6 characters long.');
     }
 
     setLoading(true);
     try {
-      await register(name, email, password);
-      navigate('/dashboard');
+      await register(name, email, password, preferredUnit);
+      navigate('/explore');
     } catch (err) {
-      setError(
-        err.response?.data?.message || 'Registration failed. Email may already be in use.'
-      );
+      setError(err.response?.data?.message || 'Registration failed. Try again.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div style={{ position: 'relative', minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px' }}>
-      <Background weather="storm" />
-
-      <div
-        className="glass-panel"
-        style={{
-          width: '100%',
-          maxWidth: '460px',
-          padding: '40px 36px',
-          position: 'relative',
-          zIndex: 10,
-        }}
-      >
-        <div style={{ textAlign: 'center', marginBottom: '28px' }}>
-          <Link to="/" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
-            <Compass size={28} color="#FFF" />
-            <span style={{ fontSize: '24px', fontWeight: 700, fontFamily: 'var(--font-headline)' }}>
-              Voyara
-            </span>
-          </Link>
-          <h2 style={{ fontSize: '22px', fontWeight: 600, color: '#FFF' }}>
-            Begin your journey
-          </h2>
-          <p style={{ fontSize: '14px', color: 'var(--text-secondary)', marginTop: '4px' }}>
-            Create an account to start planning your travels
-          </p>
+    <div className="min-h-screen bg-[#09090b] flex items-center justify-center p-6">
+      <div className="w-full max-w-md space-y-5">
+        <div className="text-center">
+          <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl surface-card mb-3">
+            <Compass className="w-6 h-6 text-amber-500" aria-hidden="true" />
+          </div>
+          <h1 className="text-2xl font-semibold tracking-tight text-white">Create Account</h1>
+          <p className="text-xs text-zinc-400 mt-1">Start planning weather-smart trips</p>
         </div>
 
-        {error && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              padding: '12px 14px',
-              borderRadius: '12px',
-              background: 'rgba(248, 113, 113, 0.15)',
-              border: '1px solid rgba(248, 113, 113, 0.3)',
-              color: '#F87171',
-              fontSize: '13px',
-              marginBottom: '20px',
-            }}
-          >
-            <AlertCircle size={16} />
-            <span>{error}</span>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div>
-            <label style={{ display: 'block', fontSize: '13px', fontWeight: 500, color: 'var(--text-secondary)', marginBottom: '6px' }}>
-              Full name
-            </label>
-            <div style={{ position: 'relative' }}>
-              <input
-                type="text"
-                className="glass-input"
-                placeholder="Alex Morgan"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-                style={{ paddingLeft: '40px' }}
-              />
-              <User size={16} color="var(--text-muted)" style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)' }} />
+        <div className="surface-card rounded-2xl p-7">
+          {error && (
+            <div role="alert" className="mb-4 p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-300 flex items-center space-x-2">
+              <AlertCircle className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
+              <span>{error}</span>
             </div>
-          </div>
+          )}
 
-          <div>
-            <label style={{ display: 'block', fontSize: '13px', fontWeight: 500, color: 'var(--text-secondary)', marginBottom: '6px' }}>
-              Email address
-            </label>
-            <div style={{ position: 'relative' }}>
-              <input
-                type="email"
-                className="glass-input"
-                placeholder="alex@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                style={{ paddingLeft: '40px' }}
-              />
-              <Mail size={16} color="var(--text-muted)" style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)' }} />
-            </div>
-          </div>
-
-          <div>
-            <label style={{ display: 'block', fontSize: '13px', fontWeight: 500, color: 'var(--text-secondary)', marginBottom: '6px' }}>
-              Password
-            </label>
-            <div style={{ position: 'relative' }}>
-              <input
-                type={showPassword ? 'text' : 'password'}
-                className="glass-input"
-                placeholder="Create secure password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                style={{ paddingLeft: '40px', paddingRight: '40px' }}
-              />
-              <Lock size={16} color="var(--text-muted)" style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)' }} />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                style={{
-                  position: 'absolute',
-                  right: '12px',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--text-muted)',
-                  cursor: 'pointer',
-                }}
-              >
-                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-xs font-medium text-zinc-300 mb-1.5">Full Name</label>
+              <div className="relative">
+                <User className="absolute left-3.5 top-3 w-4 h-4 text-zinc-500" aria-hidden="true" />
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Aarav Sharma"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-500 focus:outline-none"
+                />
+              </div>
             </div>
 
-            {/* Password strength indicators */}
-            <div style={{ display: 'flex', gap: '12px', marginTop: '8px', fontSize: '11px', color: 'var(--text-muted)' }}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: isLengthValid ? '#4ADE80' : 'var(--text-muted)' }}>
-                <Check size={12} /> 6+ chars
-              </span>
-              <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: hasLetter ? '#4ADE80' : 'var(--text-muted)' }}>
-                <Check size={12} /> Letter
-              </span>
-              <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: hasNumber ? '#4ADE80' : 'var(--text-muted)' }}>
-                <Check size={12} /> Number
-              </span>
+            <div>
+              <label className="block text-xs font-medium text-zinc-300 mb-1.5">Email</label>
+              <div className="relative">
+                <Mail className="absolute left-3.5 top-3 w-4 h-4 text-zinc-500" aria-hidden="true" />
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@example.com"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-500 focus:outline-none"
+                />
+              </div>
             </div>
+
+            <div>
+              <label className="block text-xs font-medium text-zinc-300 mb-1.5">Password (min 6 characters)</label>
+              <div className="relative">
+                <Lock className="absolute left-3.5 top-3 w-4 h-4 text-zinc-500" aria-hidden="true" />
+                <input
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-500 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-zinc-300 mb-1.5">Temperature Unit</label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPreferredUnit('C')}
+                  className={`py-2 rounded-xl text-xs font-medium border transition-colors ${
+                    preferredUnit === 'C' ? 'bg-white text-zinc-950 border-transparent' : 'bg-zinc-950 text-zinc-400 border-zinc-800'
+                  }`}
+                >
+                  Celsius (°C)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreferredUnit('F')}
+                  className={`py-2 rounded-xl text-xs font-medium border transition-colors ${
+                    preferredUnit === 'F' ? 'bg-white text-zinc-950 border-transparent' : 'bg-zinc-950 text-zinc-400 border-zinc-800'
+                  }`}
+                >
+                  Fahrenheit (°F)
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-2.5 rounded-full bg-white text-zinc-950 font-medium text-xs hover:bg-zinc-200 transition-colors flex items-center justify-center space-x-2"
+            >
+              <UserPlus className="w-4 h-4" aria-hidden="true" />
+              <span>{loading ? 'Creating...' : 'Create Account'}</span>
+            </button>
+          </form>
+
+          <div className="mt-5 text-center text-xs text-zinc-400">
+            Already have an account?{' '}
+            <Link to="/login" className="text-amber-400 hover:underline font-medium">Sign in</Link>
           </div>
-
-          <button
-            type="submit"
-            className="glass-button primary"
-            style={{ width: '100%', height: '46px', marginTop: '10px' }}
-            disabled={loading}
-          >
-            {loading ? 'Creating account...' : 'Create Account'} <ArrowRight size={16} />
-          </button>
-        </form>
-
-        <p style={{ textAlign: 'center', fontSize: '13px', color: 'var(--text-secondary)', marginTop: '24px' }}>
-          Already have an account?{' '}
-          <Link to="/login" style={{ color: '#38BDF8', fontWeight: 600 }}>
-            Sign in
-          </Link>
-        </p>
+        </div>
       </div>
     </div>
   );
-}
+};
+
+export default Register;

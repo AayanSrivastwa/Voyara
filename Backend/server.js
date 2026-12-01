@@ -44,9 +44,13 @@ app.use((err, req, res, next) => {
 });
 
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`=======================================================`);
-  console.log(`  Voyara Backend Running on http://localhost:${PORT}`);
-  console.log(`  MERN Stack Academic Project - Ready for Demo / Viva`);
-  console.log(`=======================================================`);
-});
+if (require.main === module) {
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`=======================================================`);
+    console.log(`  Voyara Backend Running on http://localhost:${PORT}`);
+    console.log(`  MERN Stack Academic Project - Ready for Demo / Viva`);
+    console.log(`=======================================================`);
+  });
+}
+
+module.exports = app;

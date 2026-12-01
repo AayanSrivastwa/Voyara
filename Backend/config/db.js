@@ -11,6 +11,10 @@ let memoryStore = {
 };
 
 const connectDB = async () => {
+  if (mongoose.connection.readyState === 1) {
+    isConnected = true;
+    return;
+  }
   const uri = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/voyara';
   try {
     // Windows / Node.js DNS often refuses SRV lookups on local/ISP resolvers for mongodb+srv://
