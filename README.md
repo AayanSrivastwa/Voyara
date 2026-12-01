@@ -1,10 +1,4 @@
 # 🧭 VOYARA — Smart Travel Planning & Weather Intelligence
-> **Project Type:** Academic / College Final Evaluation Project  
-> **Tech Stack:** MERN Stack (MongoDB, Express.js, React.js, Node.js)  
-> **Target Audience:** College Evaluation Panel, External Examiners, & Everyday Travelers  
-> **Special Note:** Engineered with built-in resilient demo fallbacks for flawless viva presentations.
-
----
 
 ## 📖 Project Abstract & Problem Statement
 
