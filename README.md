@@ -6,22 +6,6 @@
 
 ---
 
-## 📌 Table of Contents
-1. [Project Abstract & Problem Statement](#-project-abstract--problem-statement)
-2. [Objectives & Academic Significance](#-objectives--academic-significance)
-3. [System Architecture & Data Flow](#-system-architecture--data-flow)
-4. [Tech Stack Breakdown](#-tech-stack-breakdown)
-5. [Core Modules & Functionalities](#-core-modules--functionalities)
-6. [Database Schema (MongoDB / Mongoose)](#-database-schema-mongodb--mongoose)
-7. [REST API Documentation](#-rest-api-documentation)
-8. [Installation & Execution Guide](#-installation--execution-guide)
-9. [4-Minute Live Viva Presentation Script](#-4-minute-live-viva-presentation-script)
-10. [Frequently Asked Viva Voce Questions & Answers](#-frequently-asked-viva-voce-questions--answers)
-11. [Project Directory Tree](#-project-directory-tree)
-12. [Academic Disclaimer & Acknowledgments](#-academic-disclaimer--acknowledgments)
-
----
-
 ## 📖 Project Abstract & Problem Statement
 
 ### The Problem
