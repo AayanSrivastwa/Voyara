@@ -1,7 +1,8 @@
 const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
-const { connectDB } = require('./config/db');
+const mongoose = require('mongoose');
+const { connectDB, getDBStatus } = require('./config/db');
 
 dotenv.config();
 
@@ -16,7 +17,11 @@ app.use(cors({
 }));
 app.use(express.json());
 
-connectDB();
+// Ensure MongoDB connection is ready on every request (critical for Vercel Serverless cold starts)
+app.use(async (req, res, next) => {
+  await connectDB();
+  next();
+});
 
 // API Routes
 app.use('/api/auth', require('./routes/authRoutes'));
@@ -27,11 +32,14 @@ app.use('/api/destinations', require('./routes/destinationRoutes'));
 app.use('/api/favourites', require('./routes/favouriteRoutes'));
 app.use('/api/notifications', require('./routes/notificationRoutes'));
 
-app.get('/api/health', (req, res) => {
+app.get('/api/health', async (req, res) => {
+  await connectDB();
   res.json({
     status: 'online',
     project: 'Voyara - Smart Travel Planning & Weather Intelligence',
     version: '2.0.0',
+    database: getDBStatus() ? 'connected' : 'in-memory-fallback',
+    dbHost: mongoose.connection?.host || null,
     timestamp: new Date().toISOString()
   });
 });

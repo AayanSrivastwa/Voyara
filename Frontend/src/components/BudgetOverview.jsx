@@ -74,7 +74,7 @@ const BudgetOverview = ({ budgetData, onAddExpense, onDeleteExpense }) => {
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="surface-card rounded-2xl p-5">
+        <div className="glass-surface card-interactive animate-fade-up rounded-2xl p-5" style={{ animationDelay: '90ms' }}>
           <span className="text-xs text-zinc-400 font-medium flex items-center space-x-1.5">
             <Wallet className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Total Budget</span>
@@ -83,7 +83,7 @@ const BudgetOverview = ({ budgetData, onAddExpense, onDeleteExpense }) => {
           <span className="text-xs text-zinc-500">Planned allocation</span>
         </div>
 
-        <div className="surface-card rounded-2xl p-5">
+        <div className="glass-surface card-interactive animate-fade-up rounded-2xl p-5" style={{ animationDelay: '140ms' }}>
           <span className="text-xs text-zinc-400 font-medium flex items-center space-x-1.5">
             <TrendingUp className="w-3.5 h-3.5 text-amber-500" aria-hidden="true" />
             <span>Total Spent</span>
@@ -92,7 +92,7 @@ const BudgetOverview = ({ budgetData, onAddExpense, onDeleteExpense }) => {
           <span className="text-xs text-zinc-500">{utilization}% utilized</span>
         </div>
 
-        <div className="surface-card rounded-2xl p-5">
+        <div className="glass-surface card-interactive animate-fade-up rounded-2xl p-5" style={{ animationDelay: '190ms' }}>
           <span className="text-xs text-zinc-400 font-medium flex items-center space-x-1.5">
             <DollarSign className="w-3.5 h-3.5 text-emerald-500" aria-hidden="true" />
             <span>Remaining Balance</span>
@@ -105,7 +105,7 @@ const BudgetOverview = ({ budgetData, onAddExpense, onDeleteExpense }) => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-5 surface-card rounded-2xl p-5">
+        <div className="lg:col-span-5 glass-surface card-interactive animate-fade-up rounded-2xl p-5" style={{ animationDelay: '230ms' }}>
           <div className="flex items-center space-x-2 mb-3">
             <PieIcon className="w-4 h-4 text-amber-500" aria-hidden="true" />
             <h3 className="text-xs uppercase tracking-widest text-zinc-400 font-semibold">Category Distribution</h3>
@@ -143,7 +143,7 @@ const BudgetOverview = ({ budgetData, onAddExpense, onDeleteExpense }) => {
           </div>
         </div>
 
-        <div className="lg:col-span-7 surface-card rounded-2xl p-5">
+        <div className="lg:col-span-7 glass-surface card-interactive animate-fade-up rounded-2xl p-5" style={{ animationDelay: '270ms' }}>
           <div className="flex items-center justify-between mb-4">
             <div>
               <h3 className="text-xs uppercase tracking-widest text-zinc-400 font-semibold">Expense Ledger</h3>
@@ -152,7 +152,7 @@ const BudgetOverview = ({ budgetData, onAddExpense, onDeleteExpense }) => {
             <button
               type="button"
               onClick={() => setShowAddModal(true)}
-              className="flex items-center space-x-1.5 px-4 py-2 rounded-full bg-white text-zinc-950 font-medium text-xs hover:bg-zinc-200 transition-colors"
+              className="btn-sheen flex items-center space-x-1.5 px-4 py-2 rounded-full bg-white text-zinc-950 font-medium text-xs hover:bg-zinc-200 transition-all duration-200 hover:scale-105"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Add Expense</span>
@@ -162,7 +162,7 @@ const BudgetOverview = ({ budgetData, onAddExpense, onDeleteExpense }) => {
           <div className="overflow-y-auto max-h-64 space-y-2 pr-1">
             {expenses.length > 0 ? (
               expenses.map((exp) => (
-                <div key={exp._id} className="flex items-center justify-between p-3 rounded-xl bg-zinc-900 border border-zinc-800">
+                <div key={exp._id} className="flex items-center justify-between p-3 rounded-xl bg-zinc-900/80 border border-zinc-800 transition-all duration-200 hover:translate-x-1 hover:border-amber-400/40">
                   <div className="flex items-center space-x-3">
                     <span className="w-2.5 h-2.5 rounded-full inline-block" style={{ backgroundColor: CATEGORY_COLORS[exp.category] || '#888' }} />
                     <div>

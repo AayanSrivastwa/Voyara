@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../utils/api';
 import { useAuth } from '../context/AuthContext';
@@ -10,12 +10,10 @@ import MapView from '../components/MapView';
 import {
   Compass,
   MapPin,
-  Bookmark,
   Thermometer,
   Wind,
   Droplets,
   Eye,
-  Check,
   Calendar,
   ArrowRight
 } from 'lucide-react';
@@ -28,10 +26,10 @@ const Explore = () => {
   const [activeDestIndex, setActiveDestIndex] = useState(0);
   const [weatherDetails, setWeatherDetails] = useState(null);
   const [nearbyPlaces, setNearbyPlaces] = useState([]);
+  const [focusedSpot, setFocusedSpot] = useState(null);
   const [trips, setTrips] = useState([]);
-  const [savedPlaces, setSavedPlaces] = useState([]);
-  const [savedSuccessMsg, setSavedSuccessMsg] = useState('');
   const [loading, setLoading] = useState(true);
+  const lastTapRef = useRef({ name: '', time: 0 });
 
   useEffect(() => {
     const fetchData = async () => {
@@ -42,12 +40,8 @@ const Explore = () => {
         setAllDestinations(destRes.data.data || []);
 
         if (user) {
-          const [tripsRes, favRes] = await Promise.all([
-            api.get('/trips'),
-            api.get('/favourites')
-          ]);
+          const tripsRes = await api.get('/trips');
           setTrips(tripsRes.data.data || []);
-          setSavedPlaces(favRes.data.data || []);
         }
       } catch (err) {
         console.error('Failed to load explorer data:', err);
@@ -69,6 +63,7 @@ const Explore = () => {
   // Fetch weather & nearby POIs whenever active destination changes
   useEffect(() => {
     if (!activeDest) return;
+    setFocusedSpot(null);
     api
       .get('/weather/current', { params: { city: activeDest.name } })
       .then((res) => setWeatherDetails(res.data.data))
@@ -119,25 +114,28 @@ const Explore = () => {
     }
   };
 
-  const handleSavePlace = async (place) => {
-    if (!user) {
-      alert('Please sign in or use Demo Login to save places to your wishlist.');
+  const openGoogleForSpot = (place) => {
+    const query = `${place.name} ${activeDest?.name || ''} ${activeDest?.country || ''}`.trim();
+    window.open(
+      `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`,
+      '_blank',
+      'noopener,noreferrer'
+    );
+  };
+
+  const handleSpotClick = (place) => {
+    const now = Date.now();
+    if (lastTapRef.current.name === place.name && now - lastTapRef.current.time < 350) {
+      openGoogleForSpot(place);
+      lastTapRef.current = { name: '', time: 0 };
       return;
     }
-    try {
-      const res = await api.post('/favourites', {
-        destinationId: place.id || activeDest?.id,
-        destination: place.name,
-        country: activeDest?.country || 'India',
-        latitude: place.coordinates?.lat ?? activeDest?.coordinates?.lat,
-        longitude: place.coordinates?.lon ?? activeDest?.coordinates?.lon
-      });
-      setSavedPlaces((prev) => [...prev, res.data.data]);
-      setSavedSuccessMsg(`"${place.name}" saved to wishlist`);
-      setTimeout(() => setSavedSuccessMsg(''), 3000);
-    } catch (err) {
-      setSavedSuccessMsg(err.response?.data?.message || 'Could not save place');
-      setTimeout(() => setSavedSuccessMsg(''), 3000);
+    lastTapRef.current = { name: place.name, time: now };
+
+    const pLat = place.coordinates?.lat ?? place.lat;
+    const pLon = place.coordinates?.lon ?? place.lng;
+    if (typeof pLat === 'number' && typeof pLon === 'number') {
+      setFocusedSpot({ name: place.name, lat: pLat, lon: pLon });
     }
   };
 
@@ -150,7 +148,20 @@ const Explore = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#09090b]">
+    <div className="relative min-h-screen bg-[#09090b]">
+      {/* Fixed Subtle Ambient Landscape Background for Lower Explore Section */}
+      {activeDest?.image && (
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 bg-cover bg-center pointer-events-none opacity-30 transition-all duration-700"
+          style={{ backgroundImage: `url(${activeDest.image})` }}
+        />
+      )}
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 bg-gradient-to-b from-black/60 via-[#09090b]/80 to-[#09090b] pointer-events-none"
+      />
+
       <PortalHUD
         destinations={visibleDestinations}
         activeDestIndex={activeDestIndex}
@@ -162,7 +173,7 @@ const Explore = () => {
         weatherDetails={weatherDetails}
       />
 
-      <section className="max-w-7xl mx-auto px-5 sm:px-8 py-12 space-y-10">
+      <section className="relative z-10 max-w-7xl mx-auto px-5 sm:px-8 py-12 space-y-10">
         {/* All Destinations Grid */}
         <div className="space-y-4">
           <div className="flex items-center justify-between">
@@ -185,13 +196,14 @@ const Explore = () => {
                   key={`${dest.name}-${idx}`}
                   type="button"
                   onClick={() => setActiveDestIndex(idx)}
-                  className={`relative h-40 rounded-2xl overflow-hidden text-left group border transition-colors ${
-                    isSelected ? 'border-amber-400 ring-2 ring-amber-400/30' : 'border-zinc-800 hover:border-zinc-600'
+                  className={`card-interactive relative h-40 rounded-2xl overflow-hidden text-left group border ${
+                    isSelected ? 'border-amber-400 ring-2 ring-amber-400/30' : 'border-white/15'
                   }`}
                 >
                   <img
                     src={dest.image || FALLBACK_PLACE_IMAGE}
                     alt={dest.name}
+                    referrerPolicy="no-referrer"
                     onError={(e) => {
                       e.currentTarget.src = FALLBACK_PLACE_IMAGE;
                     }}
@@ -265,18 +277,11 @@ const Explore = () => {
             </div>
             <h2 className="text-2xl font-semibold text-white mt-1">{activeDest?.name} Intelligence</h2>
           </div>
-
-          {savedSuccessMsg && (
-            <div role="status" className="bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs px-3.5 py-1.5 rounded-full flex items-center space-x-2">
-              <Check className="w-4 h-4 text-emerald-400" aria-hidden="true" />
-              <span>{savedSuccessMsg}</span>
-            </div>
-          )}
         </div>
 
         {/* Live Weather Metrics */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div className="surface-card rounded-2xl p-4 flex items-center space-x-3.5">
+          <div className="glass-surface rounded-2xl p-4 flex items-center space-x-3.5 transition-all duration-300 hover:-translate-y-1 hover:border-amber-400/40">
             <div className="w-10 h-10 rounded-xl bg-amber-500/10 flex items-center justify-center text-amber-400">
               <Thermometer className="w-5 h-5" aria-hidden="true" />
             </div>
@@ -288,7 +293,7 @@ const Explore = () => {
             </div>
           </div>
 
-          <div className="surface-card rounded-2xl p-4 flex items-center space-x-3.5">
+          <div className="glass-surface rounded-2xl p-4 flex items-center space-x-3.5 transition-all duration-300 hover:-translate-y-1 hover:border-blue-400/40">
             <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-400">
               <Droplets className="w-5 h-5" aria-hidden="true" />
             </div>
@@ -300,7 +305,7 @@ const Explore = () => {
             </div>
           </div>
 
-          <div className="surface-card rounded-2xl p-4 flex items-center space-x-3.5">
+          <div className="glass-surface rounded-2xl p-4 flex items-center space-x-3.5 transition-all duration-300 hover:-translate-y-1 hover:border-indigo-400/40">
             <div className="w-10 h-10 rounded-xl bg-indigo-500/10 flex items-center justify-center text-indigo-400">
               <Wind className="w-5 h-5" aria-hidden="true" />
             </div>
@@ -312,7 +317,7 @@ const Explore = () => {
             </div>
           </div>
 
-          <div className="surface-card rounded-2xl p-4 flex items-center space-x-3.5">
+          <div className="glass-surface rounded-2xl p-4 flex items-center space-x-3.5 transition-all duration-300 hover:-translate-y-1 hover:border-emerald-400/40">
             <div className="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-400">
               <Eye className="w-5 h-5" aria-hidden="true" />
             </div>
@@ -343,7 +348,7 @@ const Explore = () => {
               <span>Interactive Leaflet Map &amp; Nearby Places</span>
             </h3>
             <p className="text-xs text-zinc-400 mt-0.5">
-              Use &ldquo;Map API Key&rdquo; on the map to switch tile providers or add a Geoapify / Mapbox key.
+              Interactive OpenStreetMap with attractions, food &amp; cafés, and stays.
             </p>
           </div>
 
@@ -352,48 +357,50 @@ const Explore = () => {
               <MapView
                 coordinates={activeDest?.coordinates}
                 nearbyPlaces={nearbyPlaces}
-                onSavePlace={handleSavePlace}
+                focusedSpot={focusedSpot}
               />
             </div>
 
-            <div className="lg:col-span-4 surface-card rounded-2xl p-5 flex flex-col justify-between">
+            <div className="lg:col-span-4 glass-surface rounded-2xl p-5 flex flex-col justify-between">
               <div>
-                <h4 className="text-xs uppercase tracking-widest text-zinc-400 font-semibold mb-3">
-                  Featured Local Spots
-                </h4>
-                <div className="space-y-2.5 max-h-[320px] overflow-y-auto pr-1">
+                <div className="flex items-center justify-between mb-3">
+                  <h4 className="text-xs uppercase tracking-widest text-zinc-400 font-semibold">
+                    Featured Local Spots
+                  </h4>
+                  <span className="text-[10px] text-zinc-400">Click: zoom · 2× tap: Google</span>
+                </div>
+                <div className="space-y-2 max-h-[360px] overflow-y-auto pr-1">
                   {nearbyPlaces.length > 0 ? (
-                    nearbyPlaces.map((place, idx) => (
-                      <div key={idx} className="p-3 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-between">
-                        <div>
-                          <p className="text-xs font-semibold text-white">{place.name}</p>
-                          <span className="text-[11px] text-zinc-400">
-                            {place.category} {place.distance ? `· ${place.distance}` : ''}
-                          </span>
-                        </div>
+                    nearbyPlaces.map((place, idx) => {
+                      const isFocused = focusedSpot?.name === place.name;
+                      return (
                         <button
+                          key={idx}
                           type="button"
-                          onClick={() => handleSavePlace(place)}
-                          aria-label={`Save ${place.name} to wishlist`}
-                          title="Save to Wishlist"
-                          className="p-2 rounded-lg bg-zinc-800 hover:bg-amber-500/20 text-zinc-300 hover:text-amber-400 transition-colors"
+                          onClick={() => handleSpotClick(place)}
+                          onDoubleClick={() => openGoogleForSpot(place)}
+                          title="Click to zoom on map · Double-click to open on Google Maps"
+                          className={`card-interactive w-full text-left p-3 rounded-xl border flex items-center justify-between ${
+                            isFocused
+                              ? 'bg-amber-500/15 border-amber-400 text-white'
+                              : 'bg-zinc-900/80 border-zinc-800 text-white'
+                          }`}
                         >
-                          <Bookmark className="w-3.5 h-3.5" aria-hidden="true" />
+                          <div>
+                            <p className="text-xs font-semibold text-white">{place.name}</p>
+                            <span className="text-[11px] text-zinc-400">
+                              {place.category} {place.distance ? `· ${place.distance}` : ''}
+                            </span>
+                          </div>
+                          <MapPin className={`w-4 h-4 flex-shrink-0 ${isFocused ? 'text-amber-400' : 'text-zinc-500'}`} aria-hidden="true" />
                         </button>
-                      </div>
-                    ))
+                      );
+                    })
                   ) : (
                     <p className="text-xs text-zinc-400">No local spots loaded.</p>
                   )}
                 </div>
               </div>
-
-              {savedPlaces.length > 0 && (
-                <div className="pt-3 mt-3 border-t border-zinc-800 text-xs text-zinc-400 flex items-center justify-between">
-                  <span>Saved Wishlist Spots</span>
-                  <strong className="text-amber-400 font-mono">{savedPlaces.length}</strong>
-                </div>
-              )}
             </div>
           </div>
         </div>

@@ -72,6 +72,7 @@ const PortalHUD = ({
       <img
         src={activeDest.image || FALLBACK_PLACE_IMAGE}
         alt={`${activeDest.name}, ${activeDest.country}`}
+        referrerPolicy="no-referrer"
         onError={(e) => {
           e.currentTarget.src = FALLBACK_PLACE_IMAGE;
         }}
@@ -129,7 +130,7 @@ const PortalHUD = ({
         <button
           type="button"
           onClick={() => navigate(`/trips?newDestination=${encodeURIComponent(activeDest.name)}`)}
-          className="px-5 py-2.5 rounded-full bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-xs transition-colors shadow-lg flex items-center space-x-2"
+          className="btn-sheen px-5 py-2.5 rounded-full bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-xs transition-all duration-300 hover:scale-105 shadow-lg flex items-center space-x-2"
         >
           <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Plan Trip to {activeDest.name}</span>
@@ -171,11 +172,12 @@ const PortalHUD = ({
             transform: `perspective(1000px) rotateX(${tilt.y}deg) rotateY(${tilt.x}deg)`,
             transition: 'transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)'
           }}
-          className="relative group cursor-pointer w-64 h-76 sm:w-72 sm:h-80 rounded-[80px] overflow-hidden border border-white/25 shadow-2xl flex-shrink-0 text-left"
+          className="animate-float-slow animate-pulse-glow relative group cursor-pointer w-64 h-76 sm:w-72 sm:h-80 rounded-[80px] overflow-hidden border border-white/25 flex-shrink-0 text-left"
         >
           <img
             src={nextDest.image || FALLBACK_PLACE_IMAGE}
             alt={nextDest.name}
+            referrerPolicy="no-referrer"
             onError={(e) => {
               e.currentTarget.src = FALLBACK_PLACE_IMAGE;
             }}
@@ -240,7 +242,7 @@ const PortalHUD = ({
 
       {/* Bottom Split Anchor */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end pt-4 z-10">
-        <div className="lg:col-span-6">
+        <div className="lg:col-span-6 animate-fade-up">
           <p className="text-xs font-medium tracking-wide uppercase text-zinc-300 mb-1.5">
             {activeDest.country} — LIVE WEATHER &amp; TRAVEL INTELLIGENCE
           </p>
@@ -249,7 +251,7 @@ const PortalHUD = ({
           </h1>
         </div>
 
-        <div className="lg:col-span-6 glass-surface rounded-2xl p-5 shadow-lg space-y-2.5">
+        <div className="lg:col-span-6 glass-surface card-interactive rounded-2xl p-5 shadow-lg space-y-2.5 animate-fade-up" style={{ animationDelay: '100ms' }}>
           <div className="grid grid-cols-[120px_1fr] items-center text-xs pb-2.5 border-b border-white/10">
             <span className="text-zinc-400 font-medium flex items-center space-x-1.5">
               <Thermometer className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
